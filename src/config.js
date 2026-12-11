@@ -85,7 +85,7 @@ export const swaggerSpec = swaggerJSDoc({
     openapi: '3.0.0',
     info: {
       title: 'Ollama Model Manager API',
-      version: '1.1.0',
+      version: '1.2.0',
       description: 'API for managing and chatting with Ollama models',
       contact: {
         name: 'KhulnaSoft Lab',

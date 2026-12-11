@@ -355,6 +355,15 @@
                   </ul>
                 </div>
 
+                <button
+                  class="btn btn-outline btn-sm me-2"
+                  data-bs-toggle="modal"
+                  data-bs-target="#createModelModal"
+                  aria-label="Create a model"
+                >
+                  <span class="btn-icon">➕</span> Create
+                </button>
+
                 <div class="form-check form-switch d-inline-flex align-items-center me-2">
                   <input
                     class="form-check-input"
@@ -530,6 +539,20 @@
                 Send
               </button>
             </div>
+
+            <hr class="my-4" />
+            <h3 class="h6">Embeddings Tester</h3>
+            <textarea
+              id="embedInput"
+              class="form-control"
+              rows="2"
+              placeholder="Text to embed"
+              aria-label="Text to embed"
+            ></textarea>
+            <button class="btn btn-outline-secondary mt-2" onclick="testEmbed()">
+              Embed
+            </button>
+            <pre id="embedResult" class="details-json mt-2"></pre>
           </div>
         </section>
       </div>
@@ -558,6 +581,73 @@
           </div>
           <div class="modal-body">
             <pre id="modelDetailsContent" class="details-json">Loading...</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Create Model Modal -->
+    <div
+      class="modal fade"
+      id="createModelModal"
+      tabindex="-1"
+      aria-labelledby="createModelLabel"
+      aria-hidden="true"
+    >
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="createModelLabel">
+              <span class="modal-icon">➕</span> Create Model
+            </h5>
+            <button
+              type="button"
+              class="btn-close"
+              data-bs-dismiss="modal"
+              aria-label="Close"
+            ></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label for="createModelName" class="form-label">New model name</label>
+              <input
+                type="text"
+                class="form-control"
+                id="createModelName"
+                placeholder="e.g., my-assistant:latest"
+              />
+            </div>
+            <div class="mb-3">
+              <label for="createFromModel" class="form-label">Base model</label>
+              <input
+                type="text"
+                class="form-control"
+                id="createFromModel"
+                placeholder="e.g., llama2:latest"
+              />
+            </div>
+            <div class="mb-3">
+              <label for="createSystem" class="form-label">System prompt</label>
+              <textarea
+                class="form-control"
+                id="createSystem"
+                rows="3"
+                placeholder="You are a helpful assistant."
+              ></textarea>
+            </div>
+            <div id="createStatus" class="small text-muted" role="status"></div>
+          </div>
+          <div class="modal-footer">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              data-bs-dismiss="modal"
+            >
+              Cancel
+            </button>
+            <button type="button" class="btn btn-primary" onclick="createModel()">
+              Create
+            </button>
           </div>
         </div>
       </div>
@@ -1486,6 +1576,101 @@
         } finally {
           sendButton.disabled = false;
           transcript.scrollTop = transcript.scrollHeight;
+        }
+      }
+
+      async function createModel() {
+        const model = document.getElementById("createModelName").value.trim();
+        const from = document.getElementById("createFromModel").value.trim();
+        const system = document.getElementById("createSystem").value.trim();
+        const status = document.getElementById("createStatus");
+
+        if (!model || !from) {
+          status.textContent = "Model name and base model are required";
+          return;
+        }
+
+        const body = { model, from };
+        if (system) body.system = system;
+        status.textContent = "Creating...";
+
+        try {
+          const response = await fetch("/api/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.message || "Create failed");
+          }
+
+          const reader = response.body.getReader();
+          let lastStatus = "";
+          let streamError = null;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const lines = new TextDecoder()
+              .decode(value)
+              .split("\n")
+              .filter((line) => line.trim());
+            for (const line of lines) {
+              let chunk;
+              try {
+                chunk = JSON.parse(line);
+              } catch (e) {
+                continue;
+              }
+              if (chunk.error) streamError = chunk.error;
+              if (chunk.status) lastStatus = chunk.status;
+            }
+          }
+          if (streamError) throw new Error(streamError);
+
+          status.textContent = `Created ${model}${lastStatus ? ` (${lastStatus})` : ""}`;
+          setTimeout(() => {
+            bootstrap.Modal.getInstance(
+              document.getElementById("createModelModal"),
+            )?.hide();
+            refreshModels();
+          }, 1200);
+        } catch (error) {
+          status.textContent = `Error: ${error.message}`;
+        }
+      }
+
+      async function testEmbed() {
+        const input = document.getElementById("embedInput").value.trim();
+        const model = document.getElementById("chatModel").value;
+        const result = document.getElementById("embedResult");
+
+        if (!input) {
+          result.textContent = "Enter text first";
+          return;
+        }
+        if (!model) {
+          result.textContent = "Select a model first";
+          return;
+        }
+
+        result.textContent = "Computing...";
+        try {
+          const response = await fetch("/api/embed", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model, input }),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.message || "Embed failed");
+          const vector = data.embeddings?.[0] || [];
+          result.textContent = JSON.stringify(
+            { dimensions: vector.length, preview: vector.slice(0, 8) },
+            null,
+            2,
+          );
+        } catch (error) {
+          result.textContent = `Error: ${error.message}`;
         }
       }
 

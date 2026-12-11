@@ -308,6 +308,63 @@ GET /swagger.json
 Served from the route annotations in `src/routes/*.js`; Swagger UI is available at
 `/api-docs` and the static docs page at `/swagger.html`.
 
+### Create a Model
+
+```http
+POST /api/create
+```
+
+Creates a new model by copying a base model or by supplying a full Modelfile.
+Returns an NDJSON stream of progress events.
+
+**Request Body** (either `from` or `modelfile` is required)
+```json
+{
+  "model": "my-assistant:latest",
+  "from": "llama2:latest",
+  "system": "You are a helpful assistant."
+}
+```
+
+Optional fields: `modelfile`, `template`, `parameters`, `license`, `messages`.
+
+### Generate Embeddings
+
+```http
+POST /api/embed
+```
+
+**Request Body**
+```json
+{ "model": "nomic-embed-text", "input": ["hello", "world"] }
+```
+
+**Response** (200)
+```json
+{ "model": "nomic-embed-text", "embeddings": [[0.1, 0.2], [0.3, 0.4]] }
+```
+
+### OpenAI-Compatible Pass-Through
+
+```http
+GET|POST /v1/{path}
+```
+
+Forwards any `/v1/*` request (for example `/v1/models`,
+`/v1/chat/completions`, `/v1/responses`, `/v1/embeddings`) to the active
+endpoint's OpenAI-compatible API. Method, query string, JSON body and
+`Authorization` header are forwarded. Requests with `"stream": true` are
+returned as `text/event-stream`.
+
+When `API_KEY` is configured, the same `x-api-key` header is required on `/v1/*`.
+
+### Endpoint Safety
+
+`POST /api/set-endpoint` rejects non-HTTP(S) URLs, embedded credentials, private
+or loopback IP literals, hostnames resolving to private addresses, and any
+hostname other than those already configured when DNS resolution fails.
+Configured endpoints in `OLLAMA_ENDPOINTS` remain selectable.
+
 ## Error Handling
 
 All endpoints follow a consistent error response format:

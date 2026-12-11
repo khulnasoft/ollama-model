@@ -3,7 +3,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 
 const streamMock = jest.fn(async (res, options) => {
-  res.setHeader('Content-Type', 'application/x-ndjson');
+  res.setHeader('Content-Type', options.contentType || 'application/x-ndjson');
   res.write(`${JSON.stringify({ status: 'downloading', completed: 5, total: 10 })}\n`);
   res.end(`${JSON.stringify({ status: 'success', ...(options.successFields || {}) })}\n`);
   return options;
@@ -12,13 +12,15 @@ const streamMock = jest.fn(async (res, options) => {
 const requestMock = jest.fn(async (path) => {
   switch (path) {
     case '/api/tags':
-      return { data: { models: [{ name: 'mistral:7b', size: 100 }, { name: 'llama2:latest', size: 200 }] } };
+      return { status: 200, data: { models: [{ name: 'mistral:7b', size: 100 }, { name: 'llama2:latest', size: 200 }] } };
     case '/api/show':
-      return { data: { modelfile: 'FROM llama2', details: { family: 'llama', format: 'gguf', parameter_size: '7B' } } };
+      return { status: 200, data: { modelfile: 'FROM llama2', details: { family: 'llama', format: 'gguf', parameter_size: '7B' } } };
     case '/api/ps':
-      return { data: { models: [{ name: 'llama2:latest', size_vram: 100 }] } };
+      return { status: 200, data: { models: [{ name: 'llama2:latest', size_vram: 100 }] } };
+    case '/api/embed':
+      return { status: 200, data: { model: 'llama2', embeddings: [[0.1, 0.2]] } };
     default:
-      return { data: {} };
+      return { status: 200, data: {} };
   }
 });
 
@@ -106,6 +108,23 @@ describe('endpoint routes', () => {
       .send({ endpoint: 'http://host2:11434' })
       .expect(400);
     expect(res.body.message).toContain('Failed to connect');
+  });
+
+  test('POST /api/set-endpoint rejects private IP endpoints (SSRF guard)', async () => {
+    const res = await request(app)
+      .post('/api/set-endpoint')
+      .send({ endpoint: 'http://192.168.1.5:11434' })
+      .expect(400);
+    expect(res.body.message).toContain('Unsafe endpoint');
+    expect(client.probe).not.toHaveBeenCalled();
+  });
+
+  test('POST /api/set-endpoint rejects credentials in URLs', async () => {
+    const res = await request(app)
+      .post('/api/set-endpoint')
+      .send({ endpoint: 'http://user:pass@example.com:11434' })
+      .expect(400);
+    expect(res.body.message).toContain('Unsafe endpoint');
   });
 });
 
@@ -227,6 +246,75 @@ describe('chat route', () => {
   });
 });
 
+describe('model tools', () => {
+  test('POST /api/create streams model creation from a base model', async () => {
+    const res = await request(app)
+      .post('/api/create')
+      .send({ model: 'my-llama', from: 'llama2:latest', system: 'Be brief' })
+      .expect(200);
+    expect(res.text).toContain('"status":"downloading"');
+    expect(streamMock.mock.calls[0][1]).toMatchObject({
+      path: '/api/create',
+      data: { model: 'my-llama', from: 'llama2:latest', system: 'Be brief' },
+    });
+  });
+
+  test('POST /api/create requires modelfile or from', async () => {
+    await request(app).post('/api/create').send({ model: 'my-llama' }).expect(400);
+  });
+
+  test('POST /api/embed returns embedding vectors', async () => {
+    const res = await request(app)
+      .post('/api/embed')
+      .send({ model: 'llama2', input: 'hello' })
+      .expect(200);
+    expect(res.body.embeddings).toEqual([[0.1, 0.2]]);
+    expect(client.request).toHaveBeenCalledWith(
+      '/api/embed',
+      expect.objectContaining({ method: 'POST', data: { model: 'llama2', input: 'hello' } }),
+    );
+  });
+
+  test('POST /api/embed validates input type', async () => {
+    await request(app).post('/api/embed').send({ model: 'llama2', input: 42 }).expect(400);
+  });
+
+  test('POST /api/embed surfaces upstream failures as 502', async () => {
+    client.request = jest.fn(async () => { throw new Error('upstream down'); });
+    const res = await request(app)
+      .post('/api/embed')
+      .send({ model: 'llama2', input: 'hello' })
+      .expect(502);
+    expect(res.body.success).toBe(false);
+  });
+});
+
+describe('OpenAI-compatible pass-through', () => {
+  test('GET /v1/models proxies to the active endpoint', async () => {
+    client.request = jest.fn(async () => ({ status: 200, data: { object: 'list', data: [] } }));
+    const res = await request(app).get('/v1/models').expect(200);
+    expect(res.body.object).toBe('list');
+    expect(client.request).toHaveBeenCalledWith('/v1/models', expect.objectContaining({ method: 'GET' }));
+  });
+
+  test('POST /v1/chat/completions with stream uses SSE', async () => {
+    await request(app)
+      .post('/v1/chat/completions')
+      .send({ model: 'llama2', messages: [{ role: 'user', content: 'hi' }], stream: true })
+      .expect(200);
+    expect(streamMock.mock.calls[0][1]).toMatchObject({
+      path: '/v1/chat/completions',
+      contentType: 'text/event-stream',
+    });
+  });
+
+  test('forwards an authorization header to the upstream', async () => {
+    client.request = jest.fn(async () => ({ status: 200, data: {} }));
+    await request(app).get('/v1/models').set('Authorization', 'Bearer token').expect(200);
+    expect(client.request.mock.calls[0][1].headers).toEqual({ Authorization: 'Bearer token' });
+  });
+});
+
 describe('api key auth', () => {
   const originalKey = process.env.API_KEY;
 
@@ -240,5 +328,7 @@ describe('api key auth', () => {
     await request(app).get('/api/endpoints').expect(401);
     await request(app).get('/api/endpoints').set('x-api-key', 'wrong').expect(401);
     await request(app).get('/api/endpoints').set('x-api-key', 'secret-key').expect(200);
+    await request(app).get('/v1/models').expect(401);
+    await request(app).get('/v1/models').set('x-api-key', 'secret-key').expect(200);
   });
 });

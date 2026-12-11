@@ -22,6 +22,8 @@ A web-based management interface for Ollama endpoints, allowing you to manage an
 - Model inspector (modelfile, template, parameters, thinking controls)
 - Run / stop models with configurable `keep_alive`
 - Endpoint health checks and aggregate view across all endpoints
+- Create/copy models and test embeddings
+- OpenAI-compatible `/v1/*` API pass-through
 - Swagger API Documentation
 - [Unraid Deployment Guide (untested)](https://github.com/khulnasoft/ollama-model/blob/main/docs/unraid.md)
 

@@ -31,12 +31,15 @@ export function createOllamaClient({
 
   const probe = async (url) => axios.get(`${normalize(url)}/api/tags`, { timeout: 5000 });
 
-  const stream = async (res, { path, data, label, successFields = {} }) => {
+  const stream = async (
+    res,
+    { path, data, label, successFields = {}, contentType = 'application/x-ndjson', headers = {} },
+  ) => {
     const controller = new AbortController();
     const abort = () => controller.abort();
     res.on('close', abort);
 
-    res.setHeader('Content-Type', 'application/x-ndjson');
+    res.setHeader('Content-Type', contentType);
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('X-Accel-Buffering', 'no');
 
@@ -48,6 +51,7 @@ export function createOllamaClient({
         responseType: 'stream',
         signal: controller.signal,
         timeout: 0,
+        headers,
       });
 
       response.data.on('error', (error) => {

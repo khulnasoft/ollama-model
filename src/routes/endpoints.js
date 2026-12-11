@@ -2,6 +2,7 @@ import express from 'express';
 import { body, validationResult } from 'express-validator';
 import createError from 'http-errors';
 import asyncHandler from 'express-async-handler';
+import { assertSafeEndpoint } from '../security.js';
 
 export default function endpointRoutes({ client, logger }) {
   const router = express.Router();
@@ -80,6 +81,12 @@ export default function endpointRoutes({ client, logger }) {
       }
 
       const { endpoint } = req.body;
+      try {
+        await assertSafeEndpoint(endpoint, client.endpoints);
+      } catch (error) {
+        throw createError(400, `Unsafe endpoint: ${error.message}`);
+      }
+
       try {
         await client.probe(endpoint);
       } catch (error) {

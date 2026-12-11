@@ -21,6 +21,8 @@ import systemRoutes from './routes/system.js';
 import endpointRoutes from './routes/endpoints.js';
 import modelRoutes from './routes/models.js';
 import chatRoutes from './routes/chat.js';
+import toolRoutes from './routes/tools.js';
+import { openaiProxy } from './routes/openai.js';
 
 const publicDir = fileURLToPath(new URL('../public', import.meta.url));
 
@@ -64,6 +66,11 @@ export function createApp({
   app.use('/api', endpointRoutes({ client, logger }));
   app.use('/api', modelRoutes({ client, logger }));
   app.use('/api', chatRoutes({ client, logger }));
+  app.use('/api', toolRoutes({ client, logger }));
+
+  app.use('/v1', apiKeyAuth);
+  app.use('/v1', openaiProxy({ client, logger }));
+
   app.use('/', systemRoutes({ swaggerSpec, enableSwagger }));
 
   app.use(notFound);

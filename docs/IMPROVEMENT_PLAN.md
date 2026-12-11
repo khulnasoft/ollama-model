@@ -116,10 +116,16 @@ Proposed new capabilities, highest value first:
       not strings) and added HTML escaping for model/endpoint names.
 - [ ] Next: Phase 2 (create/copy, embeddings, `/v1` pass-through, SSRF guard, auth hardening).
 
-**Phase 2 — Depth (~1 week)**
-- [ ] F4 create/copy, F5 embeddings, F6 `/v1` pass-through, F12 auth hardening.
-- [ ] SSRF guard for `set-endpoint` (allowlist/private-IP deny, scheme allowlist, optional
-      auth header support by endpoint).
+**Phase 2 — Depth — COMPLETE (2026-12-11)**
+- [x] F4 `POST /api/create` (copy from base or full Modelfile, NDJSON stream),
+      F5 `POST /api/embed`, F6 OpenAI-compatible `/v1/*` pass-through (SSE streaming,
+      header/query forwarding, same API-key protection).
+- [x] F12 auth hardening: constant-time API-key comparison and `/v1/*` protection.
+- [x] SSRF guard in `src/security.js`: HTTP(S) only, no embedded credentials, private/
+      loopback/link-local IPv4 and IPv6 literals denied, DNS results checked, configured
+      endpoints remain selectable.
+- [x] UI: Create Model modal and Embeddings Tester in the Chat card.
+- [ ] Next: Phase 3 (web search/fetch, push/blobs, stats/dashboard, settings).
 
 **Phase 3 — Ecosystem (~1 week)**
 - [ ] F7 web search/fetch, F8 push/blobs, F10 stats/dashboard, F11 settings.
