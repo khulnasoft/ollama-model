@@ -15,6 +15,7 @@ export default [
         setTimeout: 'readonly',
         clearTimeout: 'readonly',
         AbortController: 'readonly',
+        URL: 'readonly',
         localStorage: 'readonly',
         confirm: 'readonly',
         // Functions defined in HTML
@@ -43,6 +44,6 @@ export default [
     // Files to lint
     files: ['**/*.js'],
     // Files to ignore
-    ignores: ['node_modules/**', 'build/**', 'dist/**'],
+    ignores: ['node_modules/**', 'build/**', 'dist/**', 'coverage/**'],
   },
 ];

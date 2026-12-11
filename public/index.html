@@ -355,6 +355,19 @@
                   </ul>
                 </div>
 
+                <div class="form-check form-switch d-inline-flex align-items-center me-2">
+                  <input
+                    class="form-check-input"
+                    type="checkbox"
+                    id="allEndpointsCheckbox"
+                    onchange="refreshModels()"
+                    aria-label="Show models from all endpoints"
+                  />
+                  <label class="form-check-label small" for="allEndpointsCheckbox">
+                    All endpoints
+                  </label>
+                </div>
+
                 <button
                   class="btn btn-outline btn-sm"
                   onclick="refreshModels()"
@@ -464,8 +477,91 @@
             </div>
           </div>
         </section>
+
+        <!-- Chat Playground -->
+        <section class="card mt-4" aria-labelledby="chat-heading">
+          <div class="card-header">
+            <h2 id="chat-heading"><span class="icon">💬</span> Chat Playground</h2>
+          </div>
+          <div class="card-body">
+            <div class="row g-3 mb-3">
+              <div class="col-md-5">
+                <label for="chatModel" class="form-label">Model</label>
+                <select id="chatModel" class="form-select"></select>
+              </div>
+              <div class="col-md-4">
+                <label for="chatThink" class="form-label">Thinking</label>
+                <select id="chatThink" class="form-select">
+                  <option value="default">Default</option>
+                  <option value="true">On</option>
+                  <option value="false">Off</option>
+                </select>
+              </div>
+              <div class="col-md-3 d-flex align-items-end">
+                <button
+                  class="btn btn-outline-secondary w-100"
+                  onclick="clearChat()"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <div
+              id="chatTranscript"
+              class="chat-transcript"
+              role="log"
+              aria-live="polite"
+            ></div>
+
+            <div class="input-group mt-3">
+              <textarea
+                id="chatInput"
+                class="form-control"
+                rows="2"
+                placeholder="Ask something..."
+                aria-label="Chat message"
+              ></textarea>
+              <button
+                id="chatSendBtn"
+                class="btn btn-primary"
+                onclick="sendChat()"
+              >
+                Send
+              </button>
+            </div>
+          </div>
+        </section>
       </div>
     </main>
+
+    <!-- Model Details Modal -->
+    <div
+      class="modal fade"
+      id="modelDetailsModal"
+      tabindex="-1"
+      aria-labelledby="modelDetailsLabel"
+      aria-hidden="true"
+    >
+      <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="modelDetailsLabel">
+              <span class="modal-icon">🔍</span> Model Details
+            </h5>
+            <button
+              type="button"
+              class="btn-close"
+              data-bs-dismiss="modal"
+              aria-label="Close"
+            ></button>
+          </div>
+          <div class="modal-body">
+            <pre id="modelDetailsContent" class="details-json">Loading...</pre>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- Pull Model Modal -->
     <div
@@ -678,21 +774,25 @@
       // Load endpoints from server
       async function loadEndpoints() {
         try {
-          const response = await fetch("/api/endpoints");
+          const response = await fetch("/api/endpoints?health=true");
           const endpoints = await response.json();
           const select = document.getElementById("endpointInput");
 
-          // Get last used endpoint from localStorage or use first endpoint
+          // Get last used endpoint from localStorage or use the active one
           const lastEndpoint =
-            localStorage.getItem("lastEndpoint") || endpoints[0];
+            localStorage.getItem("lastEndpoint") ||
+            endpoints.find((endpoint) => endpoint.active)?.url ||
+            endpoints[0]?.url;
 
           select.innerHTML = endpoints
-            .map(
-              (endpoint) =>
-                `<option value="${endpoint}" ${endpoint === lastEndpoint ? "selected" : ""}>
-                        ${endpoint}
-                    </option>`,
-            )
+            .map((endpoint) => {
+              const label =
+                endpoint.url +
+                (endpoint.status === "offline" ? " (offline)" : "");
+              return `<option value="${escapeHtml(endpoint.url)}" ${endpoint.url === lastEndpoint ? "selected" : ""}>
+                        ${escapeHtml(label)}
+                    </option>`;
+            })
             .join("");
 
           // Connect to the selected endpoint
@@ -717,6 +817,16 @@
           unitIndex++;
         }
         return `${size.toFixed(2)} ${units[unitIndex]}`;
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, (char) => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[char]);
       }
 
       async function setEndpoint() {
@@ -828,16 +938,21 @@
                                id="${model.name}" 
                                onchange="toggleModel('${model.name}')">
                     </div>
-                    <div class="name-col">${model.name}</div>
+                    <div class="name-col">
+                        ${escapeHtml(model.name)}
+                        ${model.endpoint ? `<span class="badge bg-secondary ms-2 small">${escapeHtml(model.endpoint)}</span>` : ""}
+                    </div>
                     <div class="size-col">${formatSize(model.size)}</div>
                     <div class="param-col">${model.details?.parameter_size || ""}</div>
                     <div class="family-col">${model.details?.family || ""}</div>
                     <div class="format-col">${model.details?.format || ""}</div>
                     <div class="quant-col">${model.details?.quantization_level || ""}</div>
-                    <div class="actions-col">
+                    <div class="actions-col" data-name="${escapeHtml(model.name)}">
                         <div class="action-buttons">
-                            <button class="update-btn" onclick="updateModel('${model.name}')">Update</button>
-                            <button class="delete-btn" onclick="deleteModel('${model.name}')">Delete</button>
+                            <button class="update-btn" onclick="runModel(this.closest('.actions-col').dataset.name)">Run</button>
+                            <button class="update-btn" onclick="showModelDetails(this.closest('.actions-col').dataset.name)">Details</button>
+                            <button class="update-btn" onclick="updateModel(this.closest('.actions-col').dataset.name)">Update</button>
+                            <button class="delete-btn" onclick="deleteModel(this.closest('.actions-col').dataset.name)">Delete</button>
                         </div>
                         <div id="status-${model.name}" class="update-status"></div>
                     </div>
@@ -848,7 +963,6 @@
       }
 
       async function refreshModels() {
-        const modelsList = document.getElementById("modelsList");
         selectedModels.clear();
 
         // Reset select all checkbox
@@ -858,15 +972,35 @@
           selectAllCheckbox.indeterminate = false;
         }
 
+        const all = document.getElementById("allEndpointsCheckbox")?.checked;
+        const content = document.getElementById("modelsListContent");
+
         try {
-          const response = await fetch("/api/models");
+          const response = await fetch(all ? "/api/models?all=true" : "/api/models");
+          if (!response.ok) throw new Error(`Request failed (${response.status})`);
           const models = await response.json();
 
           currentModels = models;
           displayModels(models);
+          populateChatModels(models);
         } catch (error) {
-          modelsList.innerHTML = `<div class="error">Failed to fetch models: ${error.message}</div>`;
+          if (content) {
+            content.innerHTML = `<tr><td colspan="9" class="error">Failed to fetch models: ${escapeHtml(error.message)}</td></tr>`;
+          }
         }
+      }
+
+      function populateChatModels(models) {
+        const select = document.getElementById("chatModel");
+        if (!select) return;
+        const previous = select.value;
+        const unique = [...new Set(models.map((model) => model.name))].sort();
+        select.innerHTML = unique
+          .map(
+            (name) =>
+              `<option value="${escapeHtml(name)}" ${name === previous ? "selected" : ""}>${escapeHtml(name)}</option>`,
+          )
+          .join("");
       }
 
       function toggleAllModels(checkbox) {
@@ -1112,6 +1246,11 @@
                             <span class="stat-label">Quantization:</span>
                             <span class="stat-value">${model.details?.quantization_level || "N/A"}</span>
                         </div>
+                        <button
+                            class="delete-btn mt-2"
+                            data-name="${escapeHtml(model.name)}"
+                            onclick="stopModel(this.dataset.name)"
+                        >Stop</button>
                     </div>
                 `,
             )
@@ -1211,9 +1350,149 @@
         }
       }
 
+      async function showModelDetails(modelName) {
+        const content = document.getElementById("modelDetailsContent");
+        const modal = document.getElementById("modelDetailsModal");
+        content.textContent = "Loading...";
+        bootstrap.Modal.getOrCreateInstance(modal).show();
+
+        try {
+          const response = await fetch(
+            `/api/models/${encodeURIComponent(modelName)}`,
+          );
+          if (!response.ok) throw new Error(`Request failed (${response.status})`);
+          const data = await response.json();
+          content.textContent = JSON.stringify(data, null, 2);
+        } catch (error) {
+          content.textContent = `Error: ${error.message}`;
+        }
+      }
+
+      async function runModel(modelName) {
+        try {
+          const response = await fetch("/api/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model: modelName, keep_alive: "5m" }),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.message || "Failed to run model");
+          fetchRunningModels();
+        } catch (error) {
+          alert(`Failed to run ${modelName}: ${error.message}`);
+        }
+      }
+
+      async function stopModel(modelName) {
+        try {
+          const response = await fetch("/api/stop", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model: modelName }),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.message || "Failed to stop model");
+          fetchRunningModels();
+        } catch (error) {
+          alert(`Failed to stop ${modelName}: ${error.message}`);
+        }
+      }
+
+      function appendChat(role, text, kind) {
+        const message = document.createElement("div");
+        message.className = `chat-message ${kind}`;
+        const label = document.createElement("strong");
+        label.textContent = role;
+        const body = document.createElement("span");
+        body.textContent = text;
+        message.append(label, body);
+        document.getElementById("chatTranscript").appendChild(message);
+        return body;
+      }
+
+      function clearChat() {
+        document.getElementById("chatTranscript").innerHTML = "";
+      }
+
+      async function sendChat() {
+        const input = document.getElementById("chatInput");
+        const transcript = document.getElementById("chatTranscript");
+        const text = input.value.trim();
+        const model = document.getElementById("chatModel").value;
+        if (!text) return;
+        if (!model) {
+          alert("Select a model first");
+          return;
+        }
+
+        const thinkValue = document.getElementById("chatThink").value;
+        const body = { model, messages: [{ role: "user", content: text }], stream: true };
+        if (thinkValue !== "default") body.think = thinkValue === "true";
+
+        input.value = "";
+        appendChat("You", text, "user");
+        const thinking = document.createElement("div");
+        thinking.className = "chat-message thinking";
+        thinking.hidden = true;
+        transcript.appendChild(thinking);
+        const answer = appendChat(model, "", "assistant");
+
+        const sendButton = document.getElementById("chatSendBtn");
+        sendButton.disabled = true;
+
+        try {
+          const response = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.message || "Chat request failed");
+          }
+
+          const reader = response.body.getReader();
+          let answerText = "";
+          let thinkingText = "";
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const lines = new TextDecoder()
+              .decode(value)
+              .split("\n")
+              .filter((line) => line.trim());
+            for (const line of lines) {
+              let chunk;
+              try {
+                chunk = JSON.parse(line);
+              } catch (e) {
+                continue;
+              }
+              if (chunk.error) throw new Error(chunk.error);
+              if (chunk.thinking) {
+                thinkingText += chunk.thinking;
+                thinking.hidden = false;
+                thinking.textContent = thinkingText;
+              }
+              if (chunk.message?.content) {
+                answerText += chunk.message.content;
+                answer.textContent = answerText;
+              }
+            }
+          }
+          if (!answerText) answer.textContent = "(no response)";
+        } catch (error) {
+          answer.textContent = `Error: ${error.message}`;
+        } finally {
+          sendButton.disabled = false;
+          transcript.scrollTop = transcript.scrollHeight;
+        }
+      }
+
       // Initial load
       document.addEventListener("DOMContentLoaded", () => {
         loadEndpoints();
+        refreshModels();
         fetchRunningModels();
       });
 

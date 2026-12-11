@@ -69,6 +69,13 @@
     "prettier": "^3.0.0",
     "supertest": "^6.3.4"
   },
+  "jest": {
+    "testEnvironment": "node",
+    "transform": {},
+    "setupFiles": ["<rootDir>/tests/setup.js"],
+    "collectCoverageFrom": ["src/**/*.js"],
+    "coverageReporters": ["text-summary", "lcov"]
+  },
   "lint-staged": {
     "*.{js,json,html,css}": [
       "prettier --write"

@@ -210,6 +210,104 @@ Updates an existing model. Returns a streaming response with progress updates.
 }
 ```
 
+### Inspect a Model
+
+```http
+GET /api/models/{name}
+```
+
+Returns the complete Ollama `/api/show` payload (modelfile, template, parameters,
+capabilities, and `thinking` controls when the model advertises them).
+
+**Response** (200)
+```json
+{
+  "modelfile": "FROM llama2",
+  "details": { "family": "llama", "format": "gguf", "parameter_size": "7B" }
+}
+```
+
+### Aggregate Models From All Endpoints
+
+```http
+GET /api/models?all=true
+```
+
+Queries every configured endpoint and returns the union of installed models. Each
+model carries an extra `endpoint` field identifying where it is installed. Failed
+endpoints are skipped and logged; if every endpoint fails, the request returns 502.
+
+### Endpoint Health
+
+```http
+GET /api/endpoints?health=true
+```
+
+Adds `status: "online" | "offline"` to each endpoint after probing `/api/tags`.
+
+### Chat
+
+```http
+POST /api/chat
+```
+
+Streams a chat completion from the active model. Proxies Ollama's `/api/chat`, so
+`think`, `options`, `format`, and `keep_alive` are forwarded when supplied.
+
+**Request Body**
+```json
+{
+  "model": "llama2:latest",
+  "messages": [{ "role": "user", "content": "Hello" }],
+  "think": false,
+  "stream": true,
+  "options": { "temperature": 0.2 }
+}
+```
+
+**Streaming Response** (NDJSON; `message.thinking` and `message.content` are separate)
+```json
+{"model":"llama2:latest","message":{"role":"assistant","content":"Hi","thinking":""},"done":false}
+{"model":"llama2:latest","message":{"role":"assistant","content":""},"done":true}
+```
+
+### Load a Model
+
+```http
+POST /api/run
+```
+
+**Request Body**
+```json
+{ "model": "llama2:latest", "keep_alive": "5m" }
+```
+
+Loads the model by issuing a short `/api/generate` request. Responds 200 with
+`{ "success": true, "model": "..." }`.
+
+### Unload a Model
+
+```http
+POST /api/stop
+```
+
+**Request Body**
+```json
+{ "model": "llama2:latest" }
+```
+
+Unloads the model with `DELETE /api/ps`. Responds 200 with
+`{ "success": true, "model": "..." }`.
+
+### Generated OpenAPI Spec
+
+```http
+GET /swagger.json
+```
+
+Served from the route annotations in `src/routes/*.js`; Swagger UI is available at
+`/api-docs` and the static docs page at `/swagger.html`.
+
 ## Error Handling
 
 All endpoints follow a consistent error response format:

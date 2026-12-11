@@ -102,12 +102,19 @@ Proposed new capabilities, highest value first:
 - [ ] Follow-up still pending: constant-time API key comparison + SSRF guard (Phase 2), and
       actual test suite in CI (Phase 1).
 
-**Phase 1 — Foundation + top features (~3–5 days)**
-- [ ] Split `server.js` into `src/config.js`, `src/ollama.js` (axios client w/ timeout +
-      AbortController), `src/routes/*.js`, `src/middleware/*.js`; keep an app factory for tests.
-- [ ] Add Jest + supertest tests: health, endpoints, models (mock axios), delete (success/207),
-      pull streaming, error shapes. Add `npm run lint && npm test && npm audit` to CI.
-- [ ] F1 Chat Playground, F2 Model inspector, F3 Run/stop/keep-alive, F9 multi-endpoint view.
+**Phase 1 — Foundation + top features — COMPLETE (2026-12-11)**
+- [x] Split into `src/config.js`, `src/ollama.js`, `src/app.js` (app factory),
+      `src/routes/{system,endpoints,models,chat}.js`, and
+      `src/middleware/{auth,errors}.js`. Root `server.js` is a thin entry point.
+- [x] 24 Jest + supertest tests (70% statement coverage) covering health, endpoints,
+      health probes, models/aggregation/inspector, delete (200/207/400), streaming routes,
+      chat validation, upstream failures, 404 shape and API-key auth.
+      `verify` CI job now runs `npm ci`, lint, test and `npm audit --audit-level=high`.
+- [x] F1 Chat Playground (streaming, thinking toggle), F2 model inspector modal,
+      F3 run/stop with `keep_alive`, F9 `?all=true` aggregation + endpoint badges.
+- [x] Also fixed the UI's endpoint rendering bug (server returns `{url, active}` objects,
+      not strings) and added HTML escaping for model/endpoint names.
+- [ ] Next: Phase 2 (create/copy, embeddings, `/v1` pass-through, SSRF guard, auth hardening).
 
 **Phase 2 — Depth (~1 week)**
 - [ ] F4 create/copy, F5 embeddings, F6 `/v1` pass-through, F12 auth hardening.
