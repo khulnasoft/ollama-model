@@ -19,7 +19,7 @@ A web-based management interface for Ollama endpoints, allowing you to manage an
 - Running Models Stats
 - Pull Models from Ollama Hub
 - Swagger API Documentation
-- [Unraid Deployment Guide (untested)](https://github.com/khulnasoft-lab/ollama-model/blob/main/docs/unraid.md)
+- [Unraid Deployment Guide (untested)](https://github.com/khulnasoft/ollama-model/blob/main/docs/unraid.md)
 
 ## Prerequisites
 
@@ -33,7 +33,7 @@ A web-based management interface for Ollama endpoints, allowing you to manage an
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/khulnasoft-lab/ollama-model.git
+git clone https://github.com/khulnasoft/ollama-model.git
 cd ollama-model
 ```
 
@@ -67,7 +67,7 @@ The application will be available at `http://localhost:3000`
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/khulnasoft-lab/ollama-model.git
+git clone https://github.com/khulnasoft/ollama-model.git
 cd ollama-model
 ```
 

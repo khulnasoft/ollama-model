@@ -21,7 +21,7 @@ This guide covers how to deploy the Ollama Model on Unraid using Docker.
 2. Fill in the following fields:
 
 ```yaml
-Repository: ghcr.io/khulnasoft-lab/ollama-model:latest
+Repository: ghcr.io/khulnasoft/ollama-model:latest
 Name: ollama-model
 Network Type: Bridge
 

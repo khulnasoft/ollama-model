@@ -137,7 +137,7 @@ const swaggerOptions = {
       description: 'API for managing Ollama models',
       contact: {
         name: 'KhulnaSoft Lab',
-        url: 'https://github.com/khulnasoft-lab/ollama-model',
+        url: 'https://github.com/khulnasoft/ollama-model',
       },
       license: {
         name: 'MIT',

@@ -5,7 +5,7 @@
   "author": "KhulnaSoft Lab <info@khulnasoft.com>",
   "repository": {
     "type": "git",
-    "url": "https://github.com/khulnasoft-lab/ollama-model.git"
+    "url": "https://github.com/khulnasoft/ollama-model.git"
   },
   "main": "server.js",
   "type": "module",
