@@ -315,6 +315,86 @@ describe('OpenAI-compatible pass-through', () => {
   });
 });
 
+describe('registry routes', () => {
+  test('POST /api/push streams push progress', async () => {
+    await request(app).post('/api/push').send({ model: 'my-llama' }).expect(200);
+    expect(streamMock.mock.calls[0][1]).toMatchObject({
+      path: '/api/push',
+      data: { model: 'my-llama', stream: true },
+    });
+  });
+
+  test('POST /api/blobs rejects an invalid digest', async () => {
+    await request(app)
+      .post('/api/blobs/not-a-digest')
+      .set('Content-Type', 'application/octet-stream')
+      .send(Buffer.from('data'))
+      .expect(400);
+  });
+
+  test('POST /api/blobs uploads binary payloads', async () => {
+    const digest = `sha256:${'a'.repeat(64)}`;
+    const res = await request(app)
+      .post(`/api/blobs/${digest}`)
+      .set('Content-Type', 'application/octet-stream')
+      .send(Buffer.from('blob'))
+      .expect(200);
+    expect(res.body.success).toBe(true);
+    expect(client.request).toHaveBeenCalledWith(
+      `/api/blobs/${digest}`,
+      expect.objectContaining({ method: 'POST', headers: { 'Content-Type': 'application/octet-stream' } }),
+    );
+  });
+});
+
+describe('cloud routes', () => {
+  test('POST /api/web_search requires OLLAMA_API_KEY', async () => {
+    delete process.env.OLLAMA_API_KEY;
+    const res = await request(app)
+      .post('/api/web_search')
+      .send({ query: 'ollama' })
+      .expect(503);
+    expect(res.body.message).toContain('OLLAMA_API_KEY');
+  });
+
+  test('POST /api/web_fetch validates its URL before requiring a key', async () => {
+    delete process.env.OLLAMA_API_KEY;
+    await request(app).post('/api/web_fetch').send({}).expect(400);
+  });
+});
+
+describe('stats and settings', () => {
+  test('GET /api/stats aggregates models and running models', async () => {
+    const res = await request(app).get('/api/stats').expect(200);
+    expect(res.body).toMatchObject({
+      models: 2,
+      running: 1,
+      endpoints: 2,
+      totalBytes: 300,
+      vramBytes: 100,
+    });
+    expect(res.body.endpoint).toBe('http://localhost:11434');
+  });
+
+  test('settings can be read and updated', async () => {
+    const initial = await request(app).get('/api/settings').expect(200);
+    expect(initial.body).toHaveProperty('pollIntervalMs');
+
+    const updated = await request(app)
+      .put('/api/settings')
+      .send({ pollIntervalMs: 10000, defaultThink: 'false' })
+      .expect(200);
+    expect(updated.body).toMatchObject({ pollIntervalMs: 10000, defaultThink: 'false' });
+
+    const reread = await request(app).get('/api/settings').expect(200);
+    expect(reread.body.pollIntervalMs).toBe(10000);
+  });
+
+  test('settings validate input', async () => {
+    await request(app).put('/api/settings').send({ pollIntervalMs: 1 }).expect(400);
+  });
+});
+
 describe('api key auth', () => {
   const originalKey = process.env.API_KEY;
 

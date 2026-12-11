@@ -16,6 +16,7 @@ export default [
         clearTimeout: 'readonly',
         AbortController: 'readonly',
         URL: 'readonly',
+        Buffer: 'readonly',
         localStorage: 'readonly',
         confirm: 'readonly',
         // Functions defined in HTML

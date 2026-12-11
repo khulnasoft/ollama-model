@@ -127,9 +127,15 @@ Proposed new capabilities, highest value first:
 - [x] UI: Create Model modal and Embeddings Tester in the Chat card.
 - [ ] Next: Phase 3 (web search/fetch, push/blobs, stats/dashboard, settings).
 
-**Phase 3 — Ecosystem (~1 week)**
-- [ ] F7 web search/fetch, F8 push/blobs, F10 stats/dashboard, F11 settings.
-- [ ] Refresh `docs/api.md` + generated Swagger for every new route; add example cURLs.
+**Phase 3 — Ecosystem — COMPLETE (2026-12-11)**
+- [x] F7 `/api/web_search` and `/api/web_fetch` (cloud API key, local URL safety check),
+      F8 `POST /api/push` and `POST /api/blobs/:digest` (raw binary upload),
+      F10 `GET /api/stats`, F11 `GET/PUT /api/settings` (process-local preferences).
+- [x] UI: overview stat cards, web-search toggle in Chat, Push action, Settings modal
+      with configurable poll interval and default thinking.
+- [x] `docs/api.md`, README features and generated Swagger updated for all new routes.
+- [ ] Future work: persist settings to disk/DB, add cURL examples, and add a real cloud
+      integration test with a mocked `OLLAMA_API_KEY` response.
 
 ## 5. Definition of done
 - `npm ci && npm start` boots with no missing-dependency error; `/health` returns `{status:'ok'}`.

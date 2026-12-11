@@ -1437,6 +1437,25 @@ button:disabled {
   font-style: italic;
 }
 
+.stat-card {
+  padding: 14px 8px;
+  border: 1px solid var(--border-color, #dee2e6);
+  border-radius: 8px;
+  background: var(--card-bg, rgba(127, 127, 127, 0.05));
+}
+
+.stat-number {
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+
+.stat-label {
+  font-size: 12px;
+  opacity: 0.7;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
 .details-json {
   max-height: 60vh;
   overflow: auto;

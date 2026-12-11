@@ -23,6 +23,10 @@ import modelRoutes from './routes/models.js';
 import chatRoutes from './routes/chat.js';
 import toolRoutes from './routes/tools.js';
 import { openaiProxy } from './routes/openai.js';
+import cloudRoutes from './routes/cloud.js';
+import registryRoutes from './routes/registry.js';
+import statsRoutes from './routes/stats.js';
+import settingsRoutes from './routes/settings.js';
 
 const publicDir = fileURLToPath(new URL('../public', import.meta.url));
 
@@ -36,6 +40,7 @@ export function createApp({
   app.use(helmet(helmetOptions));
   app.use(cors(corsOptions));
   app.use(rateLimit(rateLimitOptions));
+  app.use('/api/blobs', express.raw({ type: '*/*', limit: '1gb' }));
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
   app.use(compression());
@@ -67,6 +72,10 @@ export function createApp({
   app.use('/api', modelRoutes({ client, logger }));
   app.use('/api', chatRoutes({ client, logger }));
   app.use('/api', toolRoutes({ client, logger }));
+  app.use('/api', registryRoutes({ client, logger }));
+  app.use('/api', cloudRoutes({ logger }));
+  app.use('/api', statsRoutes({ client }));
+  app.use('/api', settingsRoutes());
 
   app.use('/v1', apiKeyAuth);
   app.use('/v1', openaiProxy({ client, logger }));

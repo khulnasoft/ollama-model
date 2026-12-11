@@ -365,6 +365,59 @@ or loopback IP literals, hostnames resolving to private addresses, and any
 hostname other than those already configured when DNS resolution fails.
 Configured endpoints in `OLLAMA_ENDPOINTS` remain selectable.
 
+### Push a Model
+
+```http
+POST /api/push
+```
+
+**Request Body**
+```json
+{ "model": "my-llama:latest", "insecure": false }
+```
+
+Streams push progress as NDJSON to the configured registry.
+
+### Upload a Blob
+
+```http
+POST /api/blobs/{digest}
+```
+
+Uploads raw bytes (binary body, `application/octet-stream`) for a SHA-256 digest
+in the form `sha256:<64 hex chars>`. A successful upload returns 201 from Ollama
+and `{ "success": true, "digest": "..." }` from this API.
+
+### Web Search and Fetch (Cloud)
+
+```http
+POST /api/web_search
+POST /api/web_fetch
+```
+
+Require `OLLAMA_API_KEY` in the environment; otherwise return 503. The key is
+sent as a bearer token to `https://ollama.com/api/*`.
+
+```json
+{ "query": "ollama news", "max_results": 5 }
+{ "url": "https://example.com" }
+```
+
+Unsafe URLs (non-HTTP(S), private/loopback targets) are rejected locally.
+
+### Dashboard Stats and Settings
+
+```http
+GET /api/stats
+GET /api/settings
+PUT /api/settings
+```
+
+`/api/stats` returns model count, running count, aggregate storage/VRAM bytes,
+endpoint count, active endpoint, and server uptime. Settings are process-local
+(not persisted): `pollIntervalMs` (1000–600000), `defaultThink`
+(`default|true|false`), and `showAllEndpoints` (boolean).
+
 ## Error Handling
 
 All endpoints follow a consistent error response format:

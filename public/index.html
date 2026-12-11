@@ -48,6 +48,14 @@
             </a>
             <button
               class="btn btn-outline btn-sm"
+              data-bs-toggle="modal"
+              data-bs-target="#settingsModal"
+              aria-label="Open settings"
+            >
+              <span class="btn-icon">⚙️</span> Settings
+            </button>
+            <button
+              class="btn btn-outline btn-sm"
               onclick="toggleTheme()"
               aria-label="Toggle theme"
             >
@@ -487,6 +495,48 @@
           </div>
         </section>
 
+        <!-- Overview Stats -->
+        <section class="card mt-4" aria-labelledby="stats-heading">
+          <div class="card-header">
+            <h2 id="stats-heading"><span class="icon">📊</span> Overview</h2>
+            <button
+              class="btn btn-sm btn-outline"
+              onclick="refreshStats()"
+              aria-label="Refresh statistics"
+            >
+              <span class="btn-icon">🔄</span> Refresh
+            </button>
+          </div>
+          <div class="card-body">
+            <div class="row g-3 text-center">
+              <div class="col-6 col-md-3">
+                <div class="stat-card">
+                  <div class="stat-number" id="statModels">--</div>
+                  <div class="stat-label">Models</div>
+                </div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="stat-card">
+                  <div class="stat-number" id="statRunning">--</div>
+                  <div class="stat-label">Running</div>
+                </div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="stat-card">
+                  <div class="stat-number" id="statStorage">--</div>
+                  <div class="stat-label">Storage</div>
+                </div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="stat-card">
+                  <div class="stat-number" id="statUptime">--</div>
+                  <div class="stat-label">Uptime</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- Chat Playground -->
         <section class="card mt-4" aria-labelledby="chat-heading">
           <div class="card-header">
@@ -494,11 +544,11 @@
           </div>
           <div class="card-body">
             <div class="row g-3 mb-3">
-              <div class="col-md-5">
+              <div class="col-md-4">
                 <label for="chatModel" class="form-label">Model</label>
                 <select id="chatModel" class="form-select"></select>
               </div>
-              <div class="col-md-4">
+              <div class="col-md-3">
                 <label for="chatThink" class="form-label">Thinking</label>
                 <select id="chatThink" class="form-select">
                   <option value="default">Default</option>
@@ -507,6 +557,18 @@
                 </select>
               </div>
               <div class="col-md-3 d-flex align-items-end">
+                <div class="form-check form-switch mb-2">
+                  <input
+                    class="form-check-input"
+                    type="checkbox"
+                    id="chatUseSearch"
+                  />
+                  <label class="form-check-label" for="chatUseSearch">
+                    Web search
+                  </label>
+                </div>
+              </div>
+              <div class="col-md-2 d-flex align-items-end">
                 <button
                   class="btn btn-outline-secondary w-100"
                   onclick="clearChat()"
@@ -581,6 +643,63 @@
           </div>
           <div class="modal-body">
             <pre id="modelDetailsContent" class="details-json">Loading...</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div
+      class="modal fade"
+      id="settingsModal"
+      tabindex="-1"
+      aria-labelledby="settingsLabel"
+      aria-hidden="true"
+    >
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="settingsLabel">
+              <span class="modal-icon">⚙️</span> Settings
+            </h5>
+            <button
+              type="button"
+              class="btn-close"
+              data-bs-dismiss="modal"
+              aria-label="Close"
+            ></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label for="settingPollInterval" class="form-label">
+                Running-models refresh interval (ms)
+              </label>
+              <input
+                type="number"
+                class="form-control"
+                id="settingPollInterval"
+                min="1000"
+                max="600000"
+                step="1000"
+              />
+            </div>
+            <div class="mb-3">
+              <label for="settingThink" class="form-label">Default thinking</label>
+              <select id="settingThink" class="form-select">
+                <option value="default">Model default</option>
+                <option value="true">On</option>
+                <option value="false">Off</option>
+              </select>
+            </div>
+            <div id="settingsStatus" class="small text-muted"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+              Cancel
+            </button>
+            <button type="button" class="btn btn-primary" onclick="saveSettings()">
+              Save
+            </button>
           </div>
         </div>
       </div>
@@ -839,6 +958,8 @@
       let selectedModels = new Set();
       let currentModels = [];
       let currentSort = { field: "name", direction: "asc" };
+      let appSettings = { pollIntervalMs: 5000, defaultThink: "default" };
+      let runningTimer = null;
 
       // Theme handling
       const toggleTheme = () => {
@@ -1042,6 +1163,7 @@
                             <button class="update-btn" onclick="runModel(this.closest('.actions-col').dataset.name)">Run</button>
                             <button class="update-btn" onclick="showModelDetails(this.closest('.actions-col').dataset.name)">Details</button>
                             <button class="update-btn" onclick="updateModel(this.closest('.actions-col').dataset.name)">Update</button>
+                            <button class="update-btn" onclick="pushModel(this.closest('.actions-col').dataset.name)">Push</button>
                             <button class="delete-btn" onclick="deleteModel(this.closest('.actions-col').dataset.name)">Delete</button>
                         </div>
                         <div id="status-${model.name}" class="update-status"></div>
@@ -1515,8 +1637,36 @@
           return;
         }
 
-        const thinkValue = document.getElementById("chatThink").value;
-        const body = { model, messages: [{ role: "user", content: text }], stream: true };
+        const messages = [];
+        if (document.getElementById("chatUseSearch")?.checked) {
+          try {
+            const searchResponse = await fetch("/api/web_search", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ query: text, max_results: 5 }),
+            });
+            const results = await searchResponse.json();
+            if (!searchResponse.ok) {
+              throw new Error(results.message || "Web search failed");
+            }
+            const context = (results.results || [])
+              .map((item) => `- ${item.title}: ${item.content}`)
+              .join("\n");
+            if (context) {
+              messages.push({
+                role: "system",
+                content: `Use these web results when answering:\n${context}`,
+              });
+            }
+          } catch (error) {
+            appendChat("Search", error.message, "thinking");
+          }
+        }
+        messages.push({ role: "user", content: text });
+
+        let thinkValue = document.getElementById("chatThink").value;
+        if (thinkValue === "default") thinkValue = appSettings.defaultThink || "default";
+        const body = { model, messages, stream: true };
         if (thinkValue !== "default") body.think = thinkValue === "true";
 
         input.value = "";
@@ -1674,15 +1824,114 @@
         }
       }
 
+      async function refreshStats() {
+        try {
+          const response = await fetch("/api/stats");
+          if (!response.ok) throw new Error(`Request failed (${response.status})`);
+          const stats = await response.json();
+          document.getElementById("statModels").textContent = stats.models;
+          document.getElementById("statRunning").textContent = stats.running;
+          document.getElementById("statStorage").textContent = formatSize(stats.totalBytes);
+          const minutes = Math.floor(stats.uptimeSeconds / 60);
+          document.getElementById("statUptime").textContent =
+            minutes < 60
+              ? `${minutes}m`
+              : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+        } catch (error) {
+          console.error("Failed to load stats:", error);
+        }
+      }
+
+      async function pushModel(modelName) {
+        const status = document.getElementById(`status-${modelName}`);
+        if (status) status.textContent = "Pushing...";
+        try {
+          const response = await fetch("/api/push", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model: modelName }),
+          });
+          if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.message || "Push failed");
+          }
+          const reader = response.body.getReader();
+          while (true) {
+            const { done } = await reader.read();
+            if (done) break;
+          }
+          if (status) status.textContent = "Pushed";
+        } catch (error) {
+          if (status) status.textContent = `Error: ${error.message}`;
+        }
+      }
+
+      function applyPollInterval(ms) {
+        if (runningTimer) clearInterval(runningTimer);
+        runningTimer = setInterval(() => {
+          fetchRunningModels();
+          refreshStats();
+        }, ms);
+      }
+
+      async function loadSettings() {
+        try {
+          const response = await fetch("/api/settings");
+          appSettings = await response.json();
+          document.getElementById("settingPollInterval").value =
+            appSettings.pollIntervalMs;
+          document.getElementById("settingThink").value =
+            appSettings.defaultThink;
+          document.getElementById("chatThink").value = appSettings.defaultThink;
+          document.getElementById("allEndpointsCheckbox").checked =
+            appSettings.showAllEndpoints;
+          applyPollInterval(appSettings.pollIntervalMs);
+        } catch (error) {
+          console.error("Failed to load settings:", error);
+          applyPollInterval(5000);
+        }
+      }
+
+      async function saveSettings() {
+        const status = document.getElementById("settingsStatus");
+        const payload = {
+          pollIntervalMs: parseInt(
+            document.getElementById("settingPollInterval").value,
+            10,
+          ),
+          defaultThink: document.getElementById("settingThink").value,
+          showAllEndpoints: document.getElementById("allEndpointsCheckbox").checked,
+        };
+
+        try {
+          const response = await fetch("/api/settings", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.message || "Save failed");
+          appSettings = data;
+          applyPollInterval(data.pollIntervalMs);
+          status.textContent = "Saved";
+          setTimeout(() => {
+            bootstrap.Modal.getInstance(
+              document.getElementById("settingsModal"),
+            )?.hide();
+          }, 800);
+        } catch (error) {
+          status.textContent = `Error: ${error.message}`;
+        }
+      }
+
       // Initial load
       document.addEventListener("DOMContentLoaded", () => {
         loadEndpoints();
         refreshModels();
         fetchRunningModels();
+        refreshStats();
+        loadSettings();
       });
-
-      // Refresh running models periodically
-      setInterval(fetchRunningModels, 5000);
     </script>
   </body>
 </html>
