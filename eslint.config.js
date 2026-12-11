@@ -13,6 +13,8 @@ export default [
         fetch: 'readonly',
         TextDecoder: 'readonly',
         setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        AbortController: 'readonly',
         localStorage: 'readonly',
         confirm: 'readonly',
         // Functions defined in HTML
@@ -33,7 +35,7 @@ export default [
     },
     rules: {
       // Additional custom rules
-      'no-unused-vars': 'warn',
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
       'no-console': 'off', // Allow console for server-side logging
       semi: ['error', 'always'],
       quotes: ['error', 'single'],
