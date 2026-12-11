@@ -1,5 +1,5 @@
 # --- Build Stage ---
-FROM node:20-slim AS builder
+FROM node:26-slim AS builder
 
 WORKDIR /app
 
@@ -10,7 +10,7 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked \
 COPY . .
 
 # --- Production Stage ---
-FROM node:20-slim
+FROM node:26-slim
 
 ENV NODE_ENV=production
 ENV NPM_CONFIG_PRODUCTION=true
