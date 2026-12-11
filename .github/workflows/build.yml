@@ -20,7 +20,6 @@ on:
 env:
   GHCR_REGISTRY: ghcr.io
   DOCKERHUB_REGISTRY: docker.io
-  IMAGE_NAME: ${{ github.repository }}
 
 jobs:
 
@@ -80,12 +79,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Clean up apt locks
-        run: |
-          sudo rm -f /var/lib/dpkg/lock-frontend
-          sudo rm -f /var/lib/apt/lists/lock
-          sudo dpkg --configure -a
-
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
@@ -102,7 +95,7 @@ jobs:
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ${{ env.DOCKERHUB_REGISTRY }}
           username: ${{ secrets.DOCKER_USER }}
           password: ${{ secrets.DOCKER_TOKEN }}
 
@@ -110,7 +103,9 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: docker.io/khulnasoft/ollama-model${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          images: |
+            ${{ env.GHCR_REGISTRY }}/${{ github.repository }}
+            ${{ env.DOCKERHUB_REGISTRY }}/${{ secrets.DOCKER_USER }}/ollama-model
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=ref,event=branch
